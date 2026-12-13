@@ -301,6 +301,9 @@ class Environment(gym.Env, ABC):
             state_info["core"][
                 "transition_passed_frames"
             ] = all_passed_frames  # Will include the current state info last frame as as the final entry
+            state_info["core"]["transition_passed_frames_lum"] = np.concatenate(
+                [state["core"]["passed_frames_lum"] for state in transition_states], axis=0
+            )
 
             # Aggregate OCR texts from transition states
             all_ocr_regions = []
@@ -885,10 +888,13 @@ class DummyEnvironment(Environment):
             self._screen_render(screen)
         info["core"].pop("current_frame")
         info["core"].pop("passed_frames")
+        info["core"].pop("current_frame_lum", None)
+        info["core"].pop("passed_frames_lum", None)
         if "ocr" in info:
             info.pop("ocr")
         if "transition_passed_frames" in info["core"]:
             info["core"].pop("transition_passed_frames")
+            info["core"].pop("transition_passed_frames_lum", None)
         if "previous_action_details" in info["core"]:
             info["core"]["previous_action_details"] = (
                 info["core"]["previous_action_details"][:2]

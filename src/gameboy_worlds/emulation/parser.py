@@ -16,8 +16,12 @@ from gameboy_worlds.utils import (
 import numpy as np
 
 import os
+from collections import OrderedDict
 from typing import Dict, Tuple, Optional, List, Union
 from PIL import Image
+
+LUMA_WEIGHTS = np.array([0.299, 0.587, 0.114], dtype=np.float32)
+FRAME_LUM_CACHE_SIZE = 256
 
 
 def _get_proper_regions(
@@ -470,10 +474,30 @@ class StateParser(ABC):
         Returns:
             np.ndarray: The rendered image as a numpy array.
         """
-        screen = self._pyboy.screen.ndarray[
-            :, :, 0:1
-        ]  # (144, 160, 3) but force just greyscale
-        return screen.copy()
+        rgb = self._pyboy.screen.ndarray
+        screen = rgb[:, :, 0:1].copy()  # (144, 160, 3) but force just greyscale
+        self._remember_frame_lum(screen, rgb)
+        return screen
+
+    @staticmethod
+    def luminance(rgb: np.ndarray) -> np.ndarray:
+        lum = rgb[:, :, :3].astype(np.float32) @ LUMA_WEIGHTS
+        return np.clip(np.round(lum), 0, 255).astype(np.uint8)[:, :, None]
+
+    def _remember_frame_lum(self, frame: np.ndarray, rgb: np.ndarray) -> None:
+        cache = self.__dict__.setdefault("_frame_lum_cache", OrderedDict())
+        key = frame.tobytes()
+        cache[key] = self.luminance(rgb)
+        cache.move_to_end(key)
+        while len(cache) > FRAME_LUM_CACHE_SIZE:
+            cache.popitem(last=False)
+
+    def get_current_frame_lum(self) -> np.ndarray:
+        return self.luminance(self._pyboy.screen.ndarray)
+
+    def frame_lum(self, frame: np.ndarray) -> np.ndarray:
+        found = self.__dict__.get("_frame_lum_cache", {}).get(np.ascontiguousarray(frame).tobytes())
+        return found if found is not None else np.array(frame, dtype=np.uint8)
 
     @staticmethod
     def capture_box(
