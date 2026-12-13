@@ -166,6 +166,8 @@ class CoreMetrics(MetricGroup):
             """ Whether the frame has changed at all since last step. """
             self.passed_frames = None
             """ Stack of frames since the last step """
+            self.current_frame_lum = None
+            self.passed_frames_lum = None
 
     def close(self):
         if len(self.steps_per_episode) > 0:
@@ -192,6 +194,12 @@ class CoreMetrics(MetricGroup):
         self.steps += 1
         self.current_frame = current_frame
         self.passed_frames = recent_frames
+        self.current_frame_lum = self.state_parser.frame_lum(current_frame)
+        self.passed_frames_lum = (
+            None
+            if recent_frames is None
+            else np.stack([self.state_parser.frame_lum(frame) for frame in recent_frames])
+        )
         if self.previous_frame is None:
             self.previous_frame = current_frame
             self.frame_changed = True
@@ -218,12 +226,16 @@ class CoreMetrics(MetricGroup):
         - `frame_changed`: Whether the frame has changed since the last step.
         - `current_frame`: The current frame.
         - `passed_frames`: All frames that have passed since the last step.
+        - `current_frame_lum`: The current frame as luminance of the colour screen.
+        - `passed_frames_lum`: The passed frames as luminance of the colour screen.
         """
         return {
             "steps": self.steps,
             "frame_changed": self.frame_changed,
             "current_frame": self.current_frame,
             "passed_frames": self.passed_frames,
+            "current_frame_lum": self.current_frame_lum,
+            "passed_frames_lum": self.passed_frames_lum,
         }
 
     def report_final(self):
